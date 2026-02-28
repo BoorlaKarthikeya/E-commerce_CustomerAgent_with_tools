@@ -31,7 +31,8 @@ class ChatState(TypedDict, total=False):
     fraud_risk_level: str
     decision: str
     execution_status: str
-    response: str
+    response: dict | None
+    formatted_response: str
     policy_text: str
     policy_allowed: bool
     policy_reason: str

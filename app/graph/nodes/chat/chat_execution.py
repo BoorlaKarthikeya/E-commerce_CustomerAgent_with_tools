@@ -1,12 +1,11 @@
-"""Execution node for chat: call LLM with execution_formatter prompt to generate final response."""
+"""Execution node for chat: call LLM with execution_formatter prompt; store JSON in state."""
 
 import json
-import logging
-import re
 
 from app.graph.state import ChatState
 from app.observability.logger import get_logger, log_structured
 from app.prompts import load_prompt
+from app.utils.json_utils import safe_parse_json
 
 logger = get_logger(__name__)
 
@@ -25,34 +24,12 @@ def _build_state_context(state: ChatState) -> str:
     return json.dumps(ctx, indent=2)
 
 
-def _parse_execution_response(raw: str) -> str:
-    """Parse strict JSON from LLM; return formatted summary+details or raw on failure."""
-    s = raw.strip()
-    for pattern in (r"```(?:json)?\s*(\{.*?\})\s*```", r"(\{.*\})"):
-        m = re.search(pattern, s, re.DOTALL)
-        if m:
-            try:
-                obj = json.loads(m.group(1))
-                summary = (obj.get("summary") or obj.get("message") or "").strip()
-                details = (obj.get("details") or "").strip()
-                if summary and details:
-                    return f"{summary}\n\n{details}"
-                return summary or details or raw
-            except json.JSONDecodeError:
-                pass
-    try:
-        obj = json.loads(s)
-        summary = (obj.get("summary") or obj.get("message") or "").strip()
-        details = (obj.get("details") or "").strip()
-        if summary and details:
-            return f"{summary}\n\n{details}"
-        return summary or details or raw
-    except json.JSONDecodeError:
-        return raw
+def _err(msg: str) -> dict:
+    return {"type": "error", "tone": "informative", "summary": msg, "details": "", "reasoning": "", "next_steps": "", "data": {}}
 
 
 def chat_execution_node(state: ChatState, llm_client) -> dict:
-    """Call LLM with execution_formatter prompt; parse JSON; set response and execution_status."""
+    """Call LLM with execution_formatter prompt; store parsed JSON in state."""
     trace_id = state["trace_id"]
     decision = state.get("decision", "")
 
@@ -62,14 +39,23 @@ def chat_execution_node(state: ChatState, llm_client) -> dict:
         {"role": "system", "content": system},
         {"role": "user", "content": "Generate the final response for the user based on the state above."},
     ]
+    log_structured(
+        logger,
+        "chat_execution_input",
+        trace_id=trace_id,
+        extra={"node": "execution", "messages": messages, "state_context": state_context},
+    )
     response = llm_client.generate(messages, trace_id)
     raw = (response.get("content") or "").strip()
-    response_text = _parse_execution_response(raw)
+    try:
+        parsed = safe_parse_json(raw)
+    except ValueError:
+        parsed = _err(raw or "Unable to generate response.")
 
     log_structured(
         logger,
-        "execution_completed",
+        "chat_execution_output",
         trace_id=trace_id,
-        extra={"node": "execution", "decision": decision},
+        extra={"node": "execution", "decision": decision, "response": parsed, "raw_content": raw},
     )
-    return {"response": response_text, "execution_status": decision}
+    return {"response": parsed, "execution_status": decision}

@@ -15,6 +15,7 @@ from app.graph.nodes.chat import (
     policy_validation_node,
     policy_query_node,
     reasoning_node,
+    response_formatter_node,
     summarize_orders_node,
     unknown_intent_node,
 )
@@ -80,6 +81,7 @@ def get_chat_graph(config_path: str):
     builder.add_node("policy_validation", lambda s: policy_validation_node(s, llm_client))
     builder.add_node("decision", chat_decision_node)
     builder.add_node("execution", lambda s: chat_execution_node(s, llm_client))
+    builder.add_node("response_formatter", lambda s: response_formatter_node(s, llm_client))
 
     builder.add_edge(START, "intent_router")
     builder.add_conditional_edges(
@@ -95,14 +97,15 @@ def get_chat_graph(config_path: str):
         },
     )
     builder.add_edge("identity", "summarize_orders")
-    builder.add_edge("summarize_orders", END)
-    builder.add_edge("unknown_intent", END)
-    builder.add_edge("policy_query", END)
-    builder.add_edge("reasoning", END)
+    builder.add_edge("summarize_orders", "response_formatter")
+    builder.add_edge("unknown_intent", "response_formatter")
+    builder.add_edge("policy_query", "response_formatter")
+    builder.add_edge("reasoning", "response_formatter")
     builder.add_edge("order_action", "fraud")
     builder.add_edge("fraud", "policy_validation")
     builder.add_edge("policy_validation", "decision")
     builder.add_edge("decision", "execution")
-    builder.add_edge("execution", END)
+    builder.add_edge("execution", "response_formatter")
+    builder.add_edge("response_formatter", END)
 
     return builder.compile()

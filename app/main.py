@@ -14,6 +14,7 @@ import app.config.env  # noqa: E402, F401
 from app.db.seed import seed_database
 from app.observability import generate_trace_id, get_logger, log_structured
 from app.graph import get_chat_graph
+from app.utils.response_utils import response_to_display
 
 logger = get_logger(__name__)
 
@@ -43,7 +44,7 @@ def main() -> None:
         "fraud_risk_level": "",
         "decision": "",
         "execution_status": "",
-        "response": "",
+        "response": None,
     }
 
     print("Chat agent ready. Type your message and press Enter. (Ctrl+C or empty line to exit.)\n")
@@ -56,8 +57,10 @@ def main() -> None:
             break
         state["user_message"] = user_input
         state = graph.invoke(state)
-        response = state.get("response") or ""
-        print(f"Agent: {response}\n")
+        formatted = state.get("formatted_response")
+        response = state.get("response")
+        display = formatted if formatted else response_to_display(response)
+        print(f"Agent: {display}\n")
 
     log_structured(logger, "application_ended", trace_id=trace_id)
 

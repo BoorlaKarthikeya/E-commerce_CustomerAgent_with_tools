@@ -9,6 +9,9 @@ from app.db.session import SessionLocal
 
 
 def _order_to_dict(order: Order) -> dict[str, Any]:
+    created_at = order.created_at
+    order_date = created_at.strftime("%Y-%m-%d") if created_at else ""
+    price = order.product.price if order.product else None
     return {
         "order_id": str(order.id),
         "user_id": str(order.user_id),
@@ -16,6 +19,9 @@ def _order_to_dict(order: Order) -> dict[str, Any]:
         "status": order.status,
         "product_name": order.product.name if order.product else "",
         "category": order.product.category if order.product else "",
+        "price": float(price) if price is not None else None,
+        "order_date": order_date,
+        "created_at": created_at.isoformat() if created_at else "",
     }
 
 

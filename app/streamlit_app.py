@@ -16,6 +16,7 @@ import streamlit as st
 from app.db.seed import seed_database
 from app.observability import generate_trace_id
 from app.graph import get_chat_graph
+from app.utils.response_utils import response_to_display
 
 CHATS_DIR = _ROOT / "data" / "chats"
 
@@ -76,7 +77,10 @@ def _run_graph(graph, state: dict, config: dict, result: list, done_queue: queue
         final = graph.invoke(state, config=config)
         result.append(final)
     except Exception as e:
-        result.append({"response": f"Error: {e}", "error": str(e)})
+        result.append({
+            "response": {"type": "error", "tone": "informative", "summary": f"Error: {e}", "details": "", "reasoning": "", "next_steps": "", "data": {}},
+            "error": str(e),
+        })
     finally:
         try:
             done_queue.put_nowait(True)
@@ -149,7 +153,7 @@ def main() -> None:
                 "fraud_risk_level": "",
                 "decision": "",
                 "execution_status": "",
-                "response": "",
+                "response": None,
             }
             config = {"configurable": {"progress_queue": progress_queue}}
 
@@ -172,7 +176,8 @@ def main() -> None:
             stage_info.empty()
 
             final_state = result[0] if result else {}
-            response = final_state.get("response") or "I couldn't generate a response."
+            response = final_state.get("response") or {"type": "error", "summary": "I couldn't generate a response.", "details": "", "next_steps": ""}
+            formatted = final_state.get("formatted_response")
             with st.expander("🔍 Debug Info"):
                 debug_payload = {
                     "intent": final_state.get("intent"),
@@ -182,10 +187,27 @@ def main() -> None:
                     "decision": final_state.get("decision"),
                     "selected_order_id": final_state.get("selected_order_id"),
                     "last_tool_calls": final_state.get("last_tool_calls"),
+                    "response": final_state.get("response"),
+                    "formatted_response": final_state.get("formatted_response"),
                     "trace_id": final_state.get("trace_id"),
                 }
                 st.json(debug_payload)
-            st.markdown(response)
+            if formatted:
+                st.markdown(formatted)
+            elif isinstance(response, dict):
+                summary = (response.get("summary") or response.get("message") or "").strip()
+                details = (response.get("details") or "").strip()
+                next_steps = (response.get("next_steps") or "").strip()
+                if summary:
+                    st.markdown(f"### {summary}")
+                if details:
+                    st.markdown(details)
+                if next_steps:
+                    st.info(next_steps)
+                if not summary and not details and not next_steps:
+                    st.markdown(str(response))
+            else:
+                st.markdown(str(response))
 
             if final_state.get("user_id"):
                 st.session_state.user_id = final_state["user_id"]
@@ -194,7 +216,8 @@ def main() -> None:
             if final_state.get("orders") is not None:
                 st.session_state.orders = final_state["orders"]
 
-        st.session_state.messages.append({"role": "assistant", "content": response})
+        display_content = formatted if formatted else response_to_display(response)
+        st.session_state.messages.append({"role": "assistant", "content": display_content})
         cid = _save_chat(st.session_state.messages, st.session_state.current_chat_id)
         st.session_state.current_chat_id = cid
 

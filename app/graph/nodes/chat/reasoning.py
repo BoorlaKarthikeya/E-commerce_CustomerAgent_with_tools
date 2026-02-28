@@ -10,6 +10,7 @@ from app.observability.logger import get_logger, log_structured
 from app.prompts import load_prompt
 from app.tool_platform import ToolLoader
 from app.utils.config_loader import load_yaml
+from app.utils.json_utils import safe_parse_json
 
 logger = get_logger(__name__)
 
@@ -49,19 +50,20 @@ def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None =
     trace_id = state.get("trace_id", "")
     user_message = (state.get("user_message") or "").strip()
 
+    _err = lambda msg: {"type": "error", "tone": "informative", "summary": msg, "details": "", "reasoning": "", "next_steps": "", "data": {}}
     if not user_message:
-        return {"response": "Please ask a question about recommendations or price comparison."}
+        return {"response": _err("Please ask a question about recommendations or price comparison.")}
 
     tools = ToolLoader().load_all_tools(state=state)
     if not tools:
         log_structured(logger, "reasoning_node no tools", trace_id=trace_id, extra={"node": "reasoning"})
-        return {"response": "Tools are not available right now."}
+        return {"response": _err("Tools are not available right now.")}
 
     try:
         model = _get_langchain_model(llm_config_path)
     except Exception as e:
         logger.exception("reasoning_node model load failed: %s", e)
-        return {"response": "Unable to load the assistant."}
+        return {"response": _err("Unable to load the assistant.")}
 
     bound = model.bind_tools(tools)
     chat_history = state.get("chat_history") or []
@@ -93,10 +95,12 @@ def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None =
                 trace_id=trace_id,
                 extra={"node": "reasoning", "tool_rounds": round_num},
             )
-            return {
-                "response": final or "I couldn't generate a response. Try rephrasing.",
-                "last_tool_calls": last_tool_calls,
-            }
+            try:
+                parsed = safe_parse_json(final) if final else None
+                resp = parsed if parsed else _err("I couldn't generate a response. Try rephrasing.")
+            except ValueError:
+                resp = _err(final or "I couldn't generate a response. Try rephrasing.")
+            return {"response": resp, "last_tool_calls": last_tool_calls}
 
         tool_names = [tc.get("name") for tc in response.tool_calls]
         last_tool_calls = tool_names
@@ -130,7 +134,9 @@ def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None =
 
     last = bound.invoke(messages)
     final = (last.content or "").strip() if hasattr(last, "content") else str(last).strip()
-    return {
-        "response": final or "I hit the limit of tool steps. Please try a shorter question.",
-        "last_tool_calls": last_tool_calls,
-    }
+    try:
+        parsed = safe_parse_json(final) if final else None
+        resp = parsed if parsed else _err("I hit the limit of tool steps. Please try a shorter question.")
+    except ValueError:
+        resp = _err(final or "I hit the limit of tool steps. Please try a shorter question.")
+    return {"response": resp, "last_tool_calls": last_tool_calls}

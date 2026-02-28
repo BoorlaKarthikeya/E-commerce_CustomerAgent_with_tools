@@ -9,6 +9,7 @@ from app.graph.nodes.chat.order_action import order_action_node
 from app.graph.nodes.chat.policy_query import policy_query_node
 from app.graph.nodes.chat.policy_validation import policy_validation_node
 from app.graph.nodes.chat.reasoning import reasoning_node
+from app.graph.nodes.chat.response_formatter import response_formatter_node
 from app.graph.nodes.chat.summarize_orders import summarize_orders_node
 from app.graph.nodes.chat.unknown_intent import unknown_intent_node
 
@@ -24,4 +25,5 @@ __all__ = [
     "chat_fraud_node",
     "chat_decision_node",
     "chat_execution_node",
+    "response_formatter_node",
 ]
