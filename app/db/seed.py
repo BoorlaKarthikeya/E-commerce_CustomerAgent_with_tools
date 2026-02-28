@@ -37,7 +37,8 @@ def seed_database() -> None:
         p2 = Product(name="Headphones", category="Electronics", price=149.99)
         p3 = Product(name="Shoes", category="Fashion", price=89.99)
         p4 = Product(name="Backpack", category="Accessories", price=59.99)
-        db.add_all([p1, p2, p3, p4])
+        p5 = Product(name="Wireless Mouse", category="Electronics", price=29.99)
+        db.add_all([p1, p2, p3, p4, p5])
         db.flush()
         # Orders — Scenario 1: successful cancel (101 in_transit, policy allows)
         # Scenario 2: policy denied (102 delivered, policy strict)
@@ -49,7 +50,7 @@ def seed_database() -> None:
         o202 = Order(id=202, user_id=u2.id, product_id=p1.id, status="cancelled")
         db.add_all([o101, o102, o999, o201, o202])
         db.commit()
-        logger.info("Database seeded: 2 users, 4 products, 5 orders.")
+        logger.info("Database seeded: 2 users, 5 products, 5 orders.")
     except Exception:
         db.rollback()
         raise

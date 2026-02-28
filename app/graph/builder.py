@@ -14,6 +14,7 @@ from app.graph.nodes.chat import (
     order_action_node,
     policy_validation_node,
     policy_query_node,
+    recommendation_node,
     summarize_orders_node,
     unknown_intent_node,
 )
@@ -69,6 +70,7 @@ def get_chat_graph(config_path: str):
     builder.add_node("order_action", order_action_node)
     builder.add_node("unknown_intent", unknown_intent_node)
     builder.add_node("policy_query", lambda s: policy_query_node(s, llm_client))
+    builder.add_node("recommendation", recommendation_node)
     builder.add_node("fraud", fraud_bound)
     builder.add_node("policy_validation", lambda s: policy_validation_node(s, llm_client))
     builder.add_node("decision", chat_decision_node)
@@ -83,6 +85,7 @@ def get_chat_graph(config_path: str):
             "show_orders": "summarize_orders",
             "order_action": "order_action",
             "policy_query": "policy_query",
+            "recommendation": "recommendation",
             "unknown": "unknown_intent",
         },
     )
@@ -90,6 +93,7 @@ def get_chat_graph(config_path: str):
     builder.add_edge("summarize_orders", END)
     builder.add_edge("unknown_intent", END)
     builder.add_edge("policy_query", END)
+    builder.add_edge("recommendation", END)
     builder.add_edge("order_action", "fraud")
     builder.add_edge("fraud", "policy_validation")
     builder.add_edge("policy_validation", "decision")

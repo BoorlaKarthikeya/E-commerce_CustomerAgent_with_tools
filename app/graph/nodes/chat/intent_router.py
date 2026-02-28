@@ -10,11 +10,12 @@ from app.observability.logger import get_logger, log_structured
 logger = get_logger(__name__)
 
 INTENT_PROMPT = (
-    "Classify the user intent in one word only. Reply with exactly one of: identity, show_orders, order_action, policy_query, unknown. "
+    "Classify the user intent in one word only. Reply with exactly one of: identity, show_orders, order_action, policy_query, recommendation, unknown. "
     "identity = user is giving their email or identifying themselves. "
     "show_orders = user wants to see their orders or order list. "
     "order_action = user wants to cancel or refund a specific order. "
     "policy_query = user is asking about refund policy, return policy, or cancellation policy. "
+    "recommendation = user wants product recommendations, suggestions, similar items, or to buy something. "
     "unknown = anything else."
 )
 
@@ -29,12 +30,15 @@ def intent_router_node(state: ChatState, llm_client: LLMClient) -> dict:
     ]
     response = llm_client.generate(messages, trace_id)
     raw = (response["content"] or "").strip().lower()
+    msg = user_message
     if "identity" in raw or "email" in raw:
         intent = "identity"
     elif "order_action" in raw or "cancel" in raw or "refund" in raw:
         intent = "order_action"
     elif "policy" in raw or "policy_query" in raw:
         intent = "policy_query"
+    elif "recommendation" in raw or any(k in msg for k in ("recommend", "suggest", "similar", "buy")):
+        intent = "recommendation"
     elif "show" in raw or "list" in raw or ("orders" in raw and "cancel" not in raw and "refund" not in raw):
         intent = "show_orders"
     else:

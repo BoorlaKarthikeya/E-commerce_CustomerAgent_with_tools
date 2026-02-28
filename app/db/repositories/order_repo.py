@@ -15,6 +15,7 @@ def _order_to_dict(order: Order) -> dict[str, Any]:
         "product_id": order.product_id,
         "status": order.status,
         "product_name": order.product.name if order.product else "",
+        "category": order.product.category if order.product else "",
     }
 
 
