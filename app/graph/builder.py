@@ -79,7 +79,7 @@ def get_chat_graph(config_path: str):
     builder.add_node("fraud", fraud_bound)
     builder.add_node("policy_validation", lambda s: policy_validation_node(s, llm_client))
     builder.add_node("decision", chat_decision_node)
-    builder.add_node("execution", chat_execution_node)
+    builder.add_node("execution", lambda s: chat_execution_node(s, llm_client))
 
     builder.add_edge(START, "intent_router")
     builder.add_conditional_edges(

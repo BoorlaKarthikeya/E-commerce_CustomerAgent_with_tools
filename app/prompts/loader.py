@@ -15,19 +15,26 @@ def _load_prompts() -> dict[str, str]:
     return _cached
 
 
-def get_prompt(name: str, **kwargs: str) -> str:
+def load_prompt(key: str, **kwargs: str) -> str:
     """
-    Return the system prompt for the given name.
-    Pass placeholder values as kwargs (e.g. policy_context="..." for policy_query, policy_validation).
-    Raises KeyError if name is unknown.
+    Load prompt from prompts.json by key.
+    Pass placeholder values as kwargs (e.g. policy_context="...", state_context="...").
+    Raises KeyError if key is unknown.
     """
     prompts = _load_prompts()
-    if name not in prompts:
-        raise KeyError(f"Unknown prompt: {name}. Available: {list(prompts.keys())}")
-    template = prompts[name].strip()
+    if key not in prompts:
+        raise KeyError(f"Unknown prompt: {key}. Available: {list(prompts.keys())}")
+    template = prompts[key].strip()
     if kwargs:
-        return template.format(**kwargs)
+        for k, v in kwargs.items():
+            template = template.replace("{" + k + "}", str(v))
+        return template
     return template
+
+
+def get_prompt(name: str, **kwargs: str) -> str:
+    """Alias for load_prompt."""
+    return load_prompt(name, **kwargs)
 
 
 def list_prompts() -> list[str]:

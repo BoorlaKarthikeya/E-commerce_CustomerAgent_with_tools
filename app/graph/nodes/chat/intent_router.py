@@ -6,7 +6,7 @@ import re
 from app.graph.state import ChatState
 from app.llm.client import LLMClient
 from app.observability.logger import get_logger, log_structured
-from app.prompts import get_prompt
+from app.prompts import load_prompt
 
 logger = get_logger(__name__)
 
@@ -16,7 +16,7 @@ def intent_router_node(state: ChatState, llm_client: LLMClient) -> dict:
     trace_id = state["trace_id"]
     user_message = (state.get("user_message") or "").strip().lower()
     chat_history = state.get("chat_history") or []
-    messages = [{"role": "system", "content": get_prompt("intent_router")}]
+    messages = [{"role": "system", "content": load_prompt("intent_router")}]
     for h in chat_history[-6:]:  # last 6 turns for context
         messages.append({"role": h.get("role", "user"), "content": (h.get("content") or "")[:500]})
     messages.append({"role": "user", "content": user_message})

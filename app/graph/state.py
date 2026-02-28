@@ -35,3 +35,4 @@ class ChatState(TypedDict, total=False):
     policy_text: str
     policy_allowed: bool
     policy_reason: str
+    last_tool_calls: list  # tool names from last round, for debug panel

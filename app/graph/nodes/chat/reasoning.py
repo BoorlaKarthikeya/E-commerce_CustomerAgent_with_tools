@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 
 from app.graph.state import ChatState
 from app.observability.logger import get_logger, log_structured
-from app.prompts import get_prompt
+from app.prompts import load_prompt
 from app.tool_platform import ToolLoader
 from app.utils.config_loader import load_yaml
 
@@ -65,7 +65,7 @@ def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None =
 
     bound = model.bind_tools(tools)
     chat_history = state.get("chat_history") or []
-    lc_messages: list[BaseMessage] = [SystemMessage(content=get_prompt("reasoning"))]
+    lc_messages: list[BaseMessage] = [SystemMessage(content=load_prompt("reasoning"))]
     for h in chat_history[-10:]:
         role, content = h.get("role", "user"), (h.get("content") or "")[:1000]
         if role == "assistant":
@@ -75,6 +75,7 @@ def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None =
     lc_messages.append(HumanMessage(content=user_message))
     messages = lc_messages
     tool_map = {t.name: t for t in tools}
+    last_tool_calls: list[str] = []
 
     for round_num in range(MAX_TOOL_CALLS):
         log_structured(
@@ -92,13 +93,18 @@ def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None =
                 trace_id=trace_id,
                 extra={"node": "reasoning", "tool_rounds": round_num},
             )
-            return {"response": final or "I couldn't generate a response. Try rephrasing."}
+            return {
+                "response": final or "I couldn't generate a response. Try rephrasing.",
+                "last_tool_calls": last_tool_calls,
+            }
 
+        tool_names = [tc.get("name") for tc in response.tool_calls]
+        last_tool_calls = tool_names
         log_structured(
             logger,
             "reasoning_tool_calls",
             trace_id=trace_id,
-            extra={"node": "reasoning", "count": len(response.tool_calls), "tools": [tc.get("name") for tc in response.tool_calls]},
+            extra={"node": "reasoning", "count": len(response.tool_calls), "tools": tool_names},
         )
         messages.append(response)
         progress_queue = (config or {}).get("configurable", {}).get("progress_queue") if config else None
@@ -124,4 +130,7 @@ def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None =
 
     last = bound.invoke(messages)
     final = (last.content or "").strip() if hasattr(last, "content") else str(last).strip()
-    return {"response": final or "I hit the limit of tool steps. Please try a shorter question."}
+    return {
+        "response": final or "I hit the limit of tool steps. Please try a shorter question.",
+        "last_tool_calls": last_tool_calls,
+    }

@@ -6,7 +6,7 @@ import os
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from app.graph.state import ChatState
 from app.observability.logger import get_logger, log_structured
-from app.prompts import get_prompt
+from app.prompts import load_prompt
 from app.tool_platform import ToolLoader
 from app.utils.config_loader import load_yaml
 
@@ -62,7 +62,7 @@ def price_compare_node(state: ChatState, llm_config_path: str) -> dict:
 
     bound = model.bind_tools(tools)
     messages: list[BaseMessage] = [
-        SystemMessage(content=get_prompt("price_compare")),
+        SystemMessage(content=load_prompt("price_compare")),
         HumanMessage(content=user_message),
     ]
     tool_map = {t.name: t for t in tools}
