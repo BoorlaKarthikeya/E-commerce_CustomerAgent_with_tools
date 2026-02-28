@@ -1,0 +1,13 @@
+active_provider: "ollama"
+
+llm:
+  ollama:
+    provider: "ollama"
+    model_name: "gpt-oss:20b"
+    base_url: "http://localhost:11434"
+    temperature: 0
+
+  openai:
+    provider: "openai"
+    model_name: "gpt-4o"
+    temperature: 0
