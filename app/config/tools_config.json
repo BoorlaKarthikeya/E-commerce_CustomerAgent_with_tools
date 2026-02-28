@@ -1,5 +1,11 @@
 {
-  "mcp_servers": [],
+  "mcp_servers": [
+    {
+      "name": "expense_tracker",
+      "base_url": "http://localhost:8000",
+      "enabled": true
+    }
+  ],
   "python_tools": [
     {
       "name": "get_internal_recommendations",

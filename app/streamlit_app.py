@@ -89,7 +89,7 @@ def _run_graph(graph, state: dict, config: dict, result: list, done_queue: queue
 
 
 def main() -> None:
-    st.set_page_config(page_title="Escalation Agent", page_icon="🤖", layout="centered")
+    st.set_page_config(page_title="Tool-Orchestrated E-Commerce AI ChatBot", page_icon="🤖", layout="centered")
     st.title("🤖 Escalation Chat Agent")
     st.caption("Ask about orders, recommendations, policies, or price comparison.")
 

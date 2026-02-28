@@ -36,4 +36,7 @@ class ChatState(TypedDict, total=False):
     policy_text: str
     policy_allowed: bool
     policy_reason: str
+    order_status: str
+    request_type: str  # "cancel" | "refund"
     last_tool_calls: list  # tool names from last round, for debug panel
+    tools_can_handle: bool  # set by unknown_intent_check when intent is unknown

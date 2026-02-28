@@ -68,14 +68,26 @@ def _parse_policy_validation_response(raw: str) -> tuple[bool, str]:
     return policy_allowed, reason
 
 
+def _is_cancel_request(user_message: str) -> bool:
+    """True if user wants to cancel (not refund/return)."""
+    msg = (user_message or "").lower()
+    has_cancel = "cancel" in msg
+    has_refund = "refund" in msg
+    has_return = "return" in msg
+    return has_cancel and not has_refund and not has_return
+
+
 def policy_validation_node(state: ChatState, llm_client: LLMClient) -> dict:
     """Resolve order's product; retrieve policy by product; pass full policy object to LLM; set policy_allowed."""
     trace_id = state["trace_id"]
     selected_order_id = state.get("selected_order_id") or ""
     user_message = (state.get("user_message") or "").strip()
     order = get_order_by_id(selected_order_id) if selected_order_id else None
+    order_status = (order.get("status") or "").strip() if order else ""
     product_name = (order.get("product_name", "") or "").strip() if order else ""
     order_date = (order.get("order_date") or order.get("created_at") or "").strip() if order else ""
+    request_type = "cancel" if _is_cancel_request(user_message) else "refund"
+
     query = f"product {product_name} refund policy" if product_name else f"order {selected_order_id} refund policy"
     retriever = _get_retriever()
     policy = retriever.retrieve_policy(query)
@@ -95,11 +107,17 @@ def policy_validation_node(state: ChatState, llm_client: LLMClient) -> dict:
                 "reason": "no_policy",
             },
         )
-        return {"policy_text": "", "policy_allowed": policy_allowed, "policy_reason": policy_reason}
+        return {
+            "policy_text": "",
+            "policy_allowed": policy_allowed,
+            "policy_reason": policy_reason,
+            "order_status": order_status,
+            "request_type": request_type,
+        }
 
     policy_context = _format_policy_for_llm(policy)
     system = load_prompt("policy_validation", policy_context=policy_context)
-    user_content = f"Customer request: {user_message or 'Refund/cancel'}. Order: {selected_order_id or 'unknown'}. Product: {product_name or 'unknown'}. Order date: {order_date or 'unknown'}."
+    user_content = f"Customer request: {user_message or 'Refund/cancel'}. Order: {selected_order_id or 'unknown'}. Product: {product_name or 'unknown'}. Order status: {order_status or 'unknown'}. Order date: {order_date or 'unknown'}."
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": user_content},
@@ -119,4 +137,10 @@ def policy_validation_node(state: ChatState, llm_client: LLMClient) -> dict:
             "policy_reason": policy_reason[:100],
         },
     )
-    return {"policy_text": policy_text, "policy_allowed": policy_allowed, "policy_reason": policy_reason}
+    return {
+        "policy_text": policy_text,
+        "policy_allowed": policy_allowed,
+        "policy_reason": policy_reason,
+        "order_status": order_status,
+        "request_type": request_type,
+    }

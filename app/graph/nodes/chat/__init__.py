@@ -11,7 +11,7 @@ from app.graph.nodes.chat.policy_validation import policy_validation_node
 from app.graph.nodes.chat.reasoning import reasoning_node
 from app.graph.nodes.chat.response_formatter import response_formatter_node
 from app.graph.nodes.chat.summarize_orders import summarize_orders_node
-from app.graph.nodes.chat.unknown_intent import unknown_intent_node
+from app.graph.nodes.chat.unknown_intent_check import unknown_intent_check_node
 
 __all__ = [
     "intent_router_node",
@@ -21,7 +21,7 @@ __all__ = [
     "policy_validation_node",
     "policy_query_node",
     "reasoning_node",
-    "unknown_intent_node",
+    "unknown_intent_check_node",
     "chat_fraud_node",
     "chat_decision_node",
     "chat_execution_node",

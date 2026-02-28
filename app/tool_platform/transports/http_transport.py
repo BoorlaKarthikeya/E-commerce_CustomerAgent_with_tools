@@ -10,12 +10,14 @@ logger = get_logger(__name__)
 
 
 class HttpTransport(BaseTransport):
-    """HTTP JSON-RPC transport. No in-process fallback."""
+    """HTTP JSON-RPC transport for MCP. POSTs to base_url/rpc by default."""
 
-    def __init__(self, base_url: str) -> None:
-        self._base_url = (base_url or "").rstrip("/").rstrip("/rpc")
-        if not self._base_url:
+    def __init__(self, base_url: str, path: str = "/rpc") -> None:
+        base = (base_url or "").rstrip("/")
+        if not base:
             raise ValueError("base_url is required for HttpTransport")
+        self._url = f"{base}{path}" if path.startswith("/") else f"{base}/{path}"
+        self._path = path
 
     def call(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         """Sync HTTP POST with jsonrpc payload; return result or error dict."""
@@ -24,13 +26,15 @@ class HttpTransport(BaseTransport):
     async def _call_async(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         import aiohttp
         payload = {"jsonrpc": "2.0", "method": method, "params": params, "id": 1}
-        url = f"{self._base_url}/" if not self._base_url.endswith("/") else self._base_url
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.post(url, json=payload) as resp:
+                async with session.post(self._url, json=payload) as resp:
+                    if resp.content_type and "application/json" not in resp.content_type:
+                        text = await resp.text()
+                        return {"error": f"{resp.status}, message='{text[:200]}', url='{self._url}'"}
                     data = await resp.json()
         except Exception as e:
-            logger.warning("http_transport call failed", extra={"method": method, "error": str(e)})
+            logger.warning("http_transport call failed", extra={"method": method, "error": str(e), "url": self._url})
             return {"error": str(e)}
         if "error" in data:
             msg = data["error"].get("message", "RPC error")

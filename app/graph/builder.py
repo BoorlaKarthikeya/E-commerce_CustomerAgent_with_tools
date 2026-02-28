@@ -17,7 +17,7 @@ from app.graph.nodes.chat import (
     reasoning_node,
     response_formatter_node,
     summarize_orders_node,
-    unknown_intent_node,
+    unknown_intent_check_node,
 )
 from app.llm.client import LLMClient
 
@@ -49,11 +49,18 @@ def get_graph(config_path: str):
 
 
 def _route_by_intent(state: ChatState) -> str:
-    """Return next node name from state['intent']. recommendation and price_compare → reasoning."""
-    intent = state.get("intent") or "unknown_intent"
+    """Return next node name from state['intent']. recommendation and price_compare → reasoning; unknown → unknown_intent_check."""
+    intent = state.get("intent") or "unknown"
     if intent in ("recommendation", "price_compare"):
         return "reasoning"
     return intent
+
+
+def _route_after_unknown_check(state: ChatState) -> str:
+    """Return next node name after unknown_intent_check: reasoning if tools can handle, else response_formatter."""
+    if state.get("tools_can_handle"):
+        return "reasoning"
+    return "response_formatter"
 
 
 def get_chat_graph(config_path: str):
@@ -72,7 +79,7 @@ def get_chat_graph(config_path: str):
     builder.add_node("identity", identity_node)
     builder.add_node("summarize_orders", summarize_orders_node)
     builder.add_node("order_action", order_action_node)
-    builder.add_node("unknown_intent", unknown_intent_node)
+    builder.add_node("unknown_intent_check", lambda s: unknown_intent_check_node(s, llm_client))
     builder.add_node("policy_query", lambda s: policy_query_node(s, llm_client))
     def reasoning_bound(s: ChatState, config=None) -> dict:
         return reasoning_node(s, config_path, config)
@@ -93,12 +100,16 @@ def get_chat_graph(config_path: str):
             "order_action": "order_action",
             "policy_query": "policy_query",
             "reasoning": "reasoning",
-            "unknown": "unknown_intent",
+            "unknown": "unknown_intent_check",
         },
+    )
+    builder.add_conditional_edges(
+        "unknown_intent_check",
+        _route_after_unknown_check,
+        {"reasoning": "reasoning", "response_formatter": "response_formatter"},
     )
     builder.add_edge("identity", "summarize_orders")
     builder.add_edge("summarize_orders", "response_formatter")
-    builder.add_edge("unknown_intent", "response_formatter")
     builder.add_edge("policy_query", "response_formatter")
     builder.add_edge("reasoning", "response_formatter")
     builder.add_edge("order_action", "fraud")

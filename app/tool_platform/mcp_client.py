@@ -1,4 +1,4 @@
-"""MCP client: transport-based, no in-process fallback. Uses server_config dict."""
+"""MCP client: transport-based, no in-process fallback. Uses standard MCP protocol (tools/list, tools/call)."""
 
 import json
 from typing import Any
@@ -10,6 +10,15 @@ from app.tool_platform.transports.base import BaseTransport
 from app.tool_platform.transports.http_transport import HttpTransport
 
 logger = get_logger(__name__)
+
+
+def _normalize_schema(schema: dict[str, Any] | None) -> dict[str, Any]:
+    """MCP uses inputSchema; normalize to parameters_schema format for _schema_to_pydantic_model."""
+    if not schema:
+        return {}
+    if "properties" in schema:
+        return schema
+    return {}
 
 
 def _schema_to_pydantic_model(tool_name: str, schema: dict[str, Any]) -> Any:
@@ -49,25 +58,27 @@ class McpClient:
         base_url = (self._config.get("base_url") or "").strip()
         if not base_url:
             raise ValueError("server_config must include base_url")
-        self._transport: BaseTransport = HttpTransport(base_url)
+        path = self._config.get("path", "/rpc")
+        self._transport: BaseTransport = HttpTransport(base_url, path=path)
         log_structured(
             logger,
             "mcp_server_connected",
-            extra={"base_url": base_url, "name": self._config.get("name", "default")},
+            extra={"base_url": base_url, "path": path, "name": self._config.get("name", "default")},
         )
 
     def list_tools(self) -> list[dict[str, Any]]:
-        """Return tool definitions from server via transport."""
-        result = self._transport.call("list_tools", {})
+        """Return tool definitions from server via MCP tools/list."""
+        result = self._transport.call("tools/list", {})
         if "error" in result:
             logger.warning("mcp_client list_tools failed", extra={"error": result["error"]})
             return []
-        return result if isinstance(result, list) else []
+        tools = result.get("tools", result) if isinstance(result, dict) else result
+        return tools if isinstance(tools, list) else []
 
     def execute_tool(self, name: str, params: dict[str, Any]) -> dict[str, Any]:
-        """Execute tool via transport; return dict."""
+        """Execute tool via MCP tools/call; return dict."""
         log_structured(logger, "tool_invoked", extra={"tool": name, "params_keys": list(params.keys())})
-        result = self._transport.call("execute_tool", {"name": name, "params": params})
+        result = self._transport.call("tools/call", {"name": name, "arguments": params})
         log_structured(
             logger,
             "tool_result_received",
@@ -76,13 +87,13 @@ class McpClient:
         return result if isinstance(result, dict) else {"result": result}
 
     def get_structured_tools(self) -> list[StructuredTool]:
-        """Return LangChain StructuredTool list; args_schema from parameters_schema."""
+        """Return LangChain StructuredTool list. MCP uses inputSchema; we normalize to parameters_schema."""
         tools_def = self.list_tools()
         result = []
         for td in tools_def:
             name = td.get("name", "")
-            desc = td.get("description", "")
-            schema = td.get("parameters_schema", {})
+            desc = td.get("description") or td.get("title", "")
+            schema = _normalize_schema(td.get("inputSchema") or td.get("parameters_schema"))
 
             def _make_invoke(n: str):
                 def _invoke(**kwargs: Any) -> str:
