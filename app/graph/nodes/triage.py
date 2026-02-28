@@ -5,13 +5,9 @@ import logging
 from app.graph.state import EscalationState
 from app.llm.client import LLMClient
 from app.observability.logger import get_logger, log_structured
+from app.prompts import get_prompt
 
 logger = get_logger(__name__)
-
-TRIAGE_PROMPT = (
-    "Classify the issue type in one word: refund, delivery, damaged, other. "
-    "Reply with only that one word."
-)
 
 
 def triage_node(state: EscalationState, llm_client: LLMClient) -> dict[str, str]:
@@ -26,7 +22,7 @@ def triage_node(state: EscalationState, llm_client: LLMClient) -> dict[str, str]
     )
     customer_message = state["customer_message"]
     messages = [
-        {"role": "system", "content": TRIAGE_PROMPT},
+        {"role": "system", "content": get_prompt("triage")},
         {"role": "user", "content": customer_message},
     ]
     response = llm_client.generate(messages, trace_id)

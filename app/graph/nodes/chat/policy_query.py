@@ -5,6 +5,7 @@ import json
 from app.graph.state import ChatState
 from app.llm.client import LLMClient
 from app.observability.logger import get_logger, log_structured
+from app.prompts import get_prompt
 from app.rag.retriever import PolicyRetriever
 
 logger = get_logger(__name__)
@@ -24,12 +25,6 @@ def _format_policy_for_llm(policy: dict) -> str:
     return json.dumps({k: v for k, v in policy.items() if k != "embed_text"}, indent=2)
 
 
-POLICY_QUERY_SYSTEM = (
-    "You are a helpful assistant. Answer the user's question about refund or cancellation policy "
-    "using ONLY the following policy (complete object). Be concise. If the policy does not contain the answer, say so."
-)
-
-
 def policy_query_node(state: ChatState, llm_client: LLMClient) -> dict:
     """Retrieve relevant policy, pass full policy object to LLM, return state with response."""
     trace_id = state["trace_id"]
@@ -41,7 +36,8 @@ def policy_query_node(state: ChatState, llm_client: LLMClient) -> dict:
     else:
         policy_context = _format_policy_for_llm(policy)
     chat_history = state.get("chat_history") or []
-    messages = [{"role": "system", "content": f"{POLICY_QUERY_SYSTEM}\n\nPolicy (complete object):\n{policy_context}"}]
+    system = get_prompt("policy_query", policy_context=policy_context)
+    messages = [{"role": "system", "content": system}]
     for h in chat_history[-10:]:
         messages.append({"role": h.get("role", "user"), "content": (h.get("content") or "")[:800]})
     messages.append({"role": "user", "content": user_message})

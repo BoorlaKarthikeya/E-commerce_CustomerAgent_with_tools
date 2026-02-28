@@ -173,7 +173,18 @@ def main() -> None:
 
             final_state = result[0] if result else {}
             response = final_state.get("response") or "I couldn't generate a response."
-
+            with st.expander("🔍 Debug Info"):
+                debug_payload = {
+                    "intent": final_state.get("intent"),
+                    "fraud_probability": final_state.get("fraud_probability"),
+                    "fraud_risk_level": final_state.get("fraud_risk_level"),
+                    "policy_allowed": final_state.get("policy_allowed"),
+                    "decision": final_state.get("decision"),
+                    "selected_order_id": final_state.get("selected_order_id"),
+                    "last_tool_calls": final_state.get("last_tool_calls"),
+                    "trace_id": final_state.get("trace_id"),
+                }
+                st.json(debug_payload)
             st.markdown(response)
 
             if final_state.get("user_id"):

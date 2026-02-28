@@ -7,6 +7,7 @@ from app.db.repositories import get_order_by_id
 from app.graph.state import ChatState
 from app.llm.client import LLMClient
 from app.observability.logger import get_logger, log_structured
+from app.prompts import get_prompt
 from app.rag.retriever import PolicyRetriever
 
 logger = get_logger(__name__)
@@ -24,13 +25,6 @@ def _get_retriever() -> PolicyRetriever:
 def _format_policy_for_llm(policy: dict) -> str:
     """Format complete policy object for LLM context (no truncation)."""
     return json.dumps({k: v for k, v in policy.items() if k != "embed_text"}, indent=2)
-
-
-POLICY_VERIFICATION_PROMPT = """You are a policy checker. Given the refund/cancellation policy (full object below) and the customer request, decide whether the request is ALLOWED or DISALLOWED under the policy.
-
-You must reply in this exact format:
-First line: either "ALLOW" or "DISALLOW" (nothing else on that line).
-Second line: A clear, brief reason explaining why the request is accepted or rejected under the policy. The customer will see this reason, so write it in plain language."""
 
 
 def policy_validation_node(state: ChatState, llm_client: LLMClient) -> dict:
@@ -62,7 +56,7 @@ def policy_validation_node(state: ChatState, llm_client: LLMClient) -> dict:
         return {"policy_text": "", "policy_allowed": policy_allowed, "policy_reason": policy_reason}
 
     policy_context = _format_policy_for_llm(policy)
-    system = f"{POLICY_VERIFICATION_PROMPT}\n\nPolicy (complete object):\n{policy_context}"
+    system = get_prompt("policy_validation", policy_context=policy_context)
     user_content = f"Customer request: {user_message or 'Refund/cancel'}. Order: {selected_order_id or 'unknown'}. Product: {product_name or 'unknown'}."
     messages = [
         {"role": "system", "content": system},

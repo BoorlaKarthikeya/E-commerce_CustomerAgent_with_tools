@@ -7,34 +7,11 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 
 from app.graph.state import ChatState
 from app.observability.logger import get_logger, log_structured
+from app.prompts import get_prompt
 from app.tool_platform import ToolLoader
 from app.utils.config_loader import load_yaml
 
 logger = get_logger(__name__)
-
-REASONING_SYSTEM_PROMPT = """You are an intelligent shopping assistant.
-
-You have access to tools loaded from the tool platform (e.g. store recommendations, web search).
-
-When the user asks for:
-product suggestions or recommendations → use the internal store recommendations tool if available.
-price comparison or best deal → use the web search tool if available.
-"best deal" or both → use BOTH tools if available.
-
-If both tools are relevant:
-Call them sequentially.
-Compare results.
-Present internal store options separately from external deals.
-Clearly label:
-"From Our Store:"
-"From Other Websites:"
-
-Never fabricate prices.
-Only use tool results.
-
-If no tool is needed, respond directly.
-
-This is explicit orchestration guidance."""
 
 MAX_TOOL_CALLS = 5
 
@@ -88,7 +65,7 @@ def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None =
 
     bound = model.bind_tools(tools)
     chat_history = state.get("chat_history") or []
-    lc_messages: list[BaseMessage] = [SystemMessage(content=REASONING_SYSTEM_PROMPT)]
+    lc_messages: list[BaseMessage] = [SystemMessage(content=get_prompt("reasoning"))]
     for h in chat_history[-10:]:
         role, content = h.get("role", "user"), (h.get("content") or "")[:1000]
         if role == "assistant":
