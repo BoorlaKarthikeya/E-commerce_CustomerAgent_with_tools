@@ -40,10 +40,11 @@ def policy_query_node(state: ChatState, llm_client: LLMClient) -> dict:
         policy_context = "No matching policy found."
     else:
         policy_context = _format_policy_for_llm(policy)
-    messages = [
-        {"role": "system", "content": f"{POLICY_QUERY_SYSTEM}\n\nPolicy (complete object):\n{policy_context}"},
-        {"role": "user", "content": user_message},
-    ]
+    chat_history = state.get("chat_history") or []
+    messages = [{"role": "system", "content": f"{POLICY_QUERY_SYSTEM}\n\nPolicy (complete object):\n{policy_context}"}]
+    for h in chat_history[-10:]:
+        messages.append({"role": h.get("role", "user"), "content": (h.get("content") or "")[:800]})
+    messages.append({"role": "user", "content": user_message})
     response = llm_client.generate(messages, trace_id)
     response_text = (response.get("content") or "I couldn't find policy details for that.").strip()
     log_structured(

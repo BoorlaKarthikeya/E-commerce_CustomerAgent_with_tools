@@ -73,7 +73,9 @@ def get_chat_graph(config_path: str):
     builder.add_node("order_action", order_action_node)
     builder.add_node("unknown_intent", unknown_intent_node)
     builder.add_node("policy_query", lambda s: policy_query_node(s, llm_client))
-    builder.add_node("reasoning", lambda s: reasoning_node(s, config_path))
+    def reasoning_bound(s: ChatState, config=None) -> dict:
+        return reasoning_node(s, config_path, config)
+    builder.add_node("reasoning", reasoning_bound)
     builder.add_node("fraud", fraud_bound)
     builder.add_node("policy_validation", lambda s: policy_validation_node(s, llm_client))
     builder.add_node("decision", chat_decision_node)

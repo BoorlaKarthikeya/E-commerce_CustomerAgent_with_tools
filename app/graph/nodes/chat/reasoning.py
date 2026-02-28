@@ -3,7 +3,7 @@
 import json
 import os
 
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 from app.graph.state import ChatState
 from app.observability.logger import get_logger, log_structured
@@ -63,7 +63,7 @@ def _get_langchain_model(config_path: str):
     raise ValueError(f"Unsupported provider for tools: {active}")
 
 
-def reasoning_node(state: ChatState, llm_config_path: str) -> dict:
+def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None = None) -> dict:
     """
     Load tools via ToolLoader only. Bind to LLM with orchestration prompt.
     Loop: invoke → if tool_calls → execute each tool → append ToolMessage → invoke again; repeat until no tool_calls or MAX_TOOL_CALLS.
@@ -87,10 +87,16 @@ def reasoning_node(state: ChatState, llm_config_path: str) -> dict:
         return {"response": "Unable to load the assistant."}
 
     bound = model.bind_tools(tools)
-    messages: list[BaseMessage] = [
-        SystemMessage(content=REASONING_SYSTEM_PROMPT),
-        HumanMessage(content=user_message),
-    ]
+    chat_history = state.get("chat_history") or []
+    lc_messages: list[BaseMessage] = [SystemMessage(content=REASONING_SYSTEM_PROMPT)]
+    for h in chat_history[-10:]:
+        role, content = h.get("role", "user"), (h.get("content") or "")[:1000]
+        if role == "assistant":
+            lc_messages.append(AIMessage(content=content))
+        else:
+            lc_messages.append(HumanMessage(content=content))
+    lc_messages.append(HumanMessage(content=user_message))
+    messages = lc_messages
     tool_map = {t.name: t for t in tools}
 
     for round_num in range(MAX_TOOL_CALLS):
@@ -118,8 +124,14 @@ def reasoning_node(state: ChatState, llm_config_path: str) -> dict:
             extra={"node": "reasoning", "count": len(response.tool_calls), "tools": [tc.get("name") for tc in response.tool_calls]},
         )
         messages.append(response)
+        progress_queue = (config or {}).get("configurable", {}).get("progress_queue") if config else None
         for tc in response.tool_calls:
             name = tc.get("name", "")
+            if progress_queue is not None:
+                try:
+                    progress_queue.put_nowait({"stage": "tool_call", "tool": name})
+                except Exception:
+                    pass
             args = tc.get("args") or {}
             tool_call_id = tc.get("id", "")
             tool = tool_map.get(name)

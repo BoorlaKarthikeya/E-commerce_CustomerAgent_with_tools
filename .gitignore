@@ -9,6 +9,9 @@ env/
 # Logs
 logs/
 
+# Streamlit chat persistence
+data/
+
 # SQLite DB (project root)
 app.db
 

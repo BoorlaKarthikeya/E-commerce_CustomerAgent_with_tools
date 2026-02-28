@@ -21,6 +21,7 @@ class ChatState(TypedDict, total=False):
 
     trace_id: str
     user_message: str
+    chat_history: list  # list of {"role": "user"|"assistant", "content": str} for full context at each LLM call
     email: str
     user_id: str
     orders: list

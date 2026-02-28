@@ -22,13 +22,14 @@ INTENT_PROMPT = (
 
 
 def intent_router_node(state: ChatState, llm_client: LLMClient) -> dict:
-    """Use LLM to classify intent; return state update with intent."""
+    """Use LLM to classify intent; return state update with intent. Uses full chat_history for context."""
     trace_id = state["trace_id"]
     user_message = (state.get("user_message") or "").strip().lower()
-    messages = [
-        {"role": "system", "content": INTENT_PROMPT},
-        {"role": "user", "content": user_message},
-    ]
+    chat_history = state.get("chat_history") or []
+    messages = [{"role": "system", "content": INTENT_PROMPT}]
+    for h in chat_history[-6:]:  # last 6 turns for context
+        messages.append({"role": h.get("role", "user"), "content": (h.get("content") or "")[:500]})
+    messages.append({"role": "user", "content": user_message})
     response = llm_client.generate(messages, trace_id)
     raw = (response["content"] or "").strip().lower()
     msg = user_message
