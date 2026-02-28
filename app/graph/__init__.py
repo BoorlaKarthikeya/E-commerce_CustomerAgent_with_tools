@@ -1,6 +1,6 @@
 """Escalation workflow graph."""
 
-from app.graph.builder import get_graph
-from app.graph.state import EscalationState
+from app.graph.builder import get_chat_graph, get_graph
+from app.graph.state import ChatState, EscalationState
 
-__all__ = ["EscalationState", "get_graph"]
+__all__ = ["ChatState", "EscalationState", "get_chat_graph", "get_graph"]

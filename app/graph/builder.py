@@ -1,10 +1,22 @@
-"""LangGraph builder: escalation workflow StateGraph."""
+"""LangGraph builder: escalation workflow and chat agent StateGraph."""
 
 from langgraph.graph import END, START, StateGraph
 
 from app.fraud.service import FraudService
-from app.graph.state import EscalationState
+from app.graph.state import ChatState, EscalationState
 from app.graph.nodes import decision_node, execution_node, fraud_node, triage_node
+from app.graph.nodes.chat import (
+    chat_decision_node,
+    chat_execution_node,
+    chat_fraud_node,
+    identity_node,
+    intent_router_node,
+    order_action_node,
+    policy_validation_node,
+    policy_query_node,
+    summarize_orders_node,
+    unknown_intent_node,
+)
 from app.llm.client import LLMClient
 
 
@@ -28,6 +40,59 @@ def get_graph(config_path: str):
     builder.add_edge(START, "triage")
     builder.add_edge("triage", "fraud")
     builder.add_edge("fraud", "decision")
+    builder.add_edge("decision", "execution")
+    builder.add_edge("execution", END)
+
+    return builder.compile()
+
+
+def _route_by_intent(state: ChatState) -> str:
+    """Return next node name from state['intent']."""
+    return state.get("intent") or "unknown_intent"
+
+
+def get_chat_graph(config_path: str):
+    """Build and compile the chat agent StateGraph. Returns compiled graph."""
+    llm_client = LLMClient(config_path)
+    fraud_service = FraudService()
+
+    def intent_bound(s: ChatState) -> dict:
+        return intent_router_node(s, llm_client)
+
+    def fraud_bound(s: ChatState) -> dict:
+        return chat_fraud_node(s, fraud_service)
+
+    builder = StateGraph(ChatState)
+    builder.add_node("intent_router", intent_bound)
+    builder.add_node("identity", identity_node)
+    builder.add_node("summarize_orders", summarize_orders_node)
+    builder.add_node("order_action", order_action_node)
+    builder.add_node("unknown_intent", unknown_intent_node)
+    builder.add_node("policy_query", lambda s: policy_query_node(s, llm_client))
+    builder.add_node("fraud", fraud_bound)
+    builder.add_node("policy_validation", lambda s: policy_validation_node(s, llm_client))
+    builder.add_node("decision", chat_decision_node)
+    builder.add_node("execution", chat_execution_node)
+
+    builder.add_edge(START, "intent_router")
+    builder.add_conditional_edges(
+        "intent_router",
+        _route_by_intent,
+        {
+            "identity": "identity",
+            "show_orders": "summarize_orders",
+            "order_action": "order_action",
+            "policy_query": "policy_query",
+            "unknown": "unknown_intent",
+        },
+    )
+    builder.add_edge("identity", "summarize_orders")
+    builder.add_edge("summarize_orders", END)
+    builder.add_edge("unknown_intent", END)
+    builder.add_edge("policy_query", END)
+    builder.add_edge("order_action", "fraud")
+    builder.add_edge("fraud", "policy_validation")
+    builder.add_edge("policy_validation", "decision")
     builder.add_edge("decision", "execution")
     builder.add_edge("execution", END)
 

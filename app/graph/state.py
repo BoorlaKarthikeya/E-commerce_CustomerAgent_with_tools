@@ -1,6 +1,6 @@
 """Escalation workflow state for LangGraph."""
 
-from typing import TypedDict
+from typing import Any, TypedDict
 
 
 class EscalationState(TypedDict, total=False):
@@ -14,3 +14,23 @@ class EscalationState(TypedDict, total=False):
     fraud_risk_level: str
     decision: str
     execution_status: str
+
+
+class ChatState(TypedDict, total=False):
+    """State for multi-turn chat agent; persists between turns."""
+
+    trace_id: str
+    user_message: str
+    email: str
+    user_id: str
+    orders: list
+    selected_order_id: str
+    intent: str
+    fraud_probability: float
+    fraud_risk_level: str
+    decision: str
+    execution_status: str
+    response: str
+    policy_text: str
+    policy_allowed: bool
+    policy_reason: str

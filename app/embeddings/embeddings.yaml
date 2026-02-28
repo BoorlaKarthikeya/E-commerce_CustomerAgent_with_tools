@@ -1,0 +1,11 @@
+# Active embedding provider: "ollama" or "openai" (placeholder).
+active_provider: "ollama"
+
+providers:
+  ollama:
+    model: "nomic-embed-text"
+    base_url: "http://localhost:11434"
+
+  openai:
+    model: "text-embedding-3-small"
+    # api_key from env OPENAI_API_KEY when implemented

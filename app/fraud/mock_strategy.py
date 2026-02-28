@@ -13,6 +13,13 @@ class MockFraudStrategy(FraudStrategy):
         return "mock"
 
     def score(self, params: dict) -> FraudScoreResult:
+        # Demo: order 999 always triggers manual review (high fraud)
+        selected_order_id = str(params.get("selected_order_id") or "")
+        if selected_order_id == "999":
+            return FraudScoreResult(
+                fraud_probability=0.95,
+                fraud_risk_level="high",
+            )
         probability = random.uniform(0, 1)
         if probability >= 0.8:
             risk_level = "high"
