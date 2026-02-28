@@ -14,7 +14,7 @@ from app.graph.nodes.chat import (
     order_action_node,
     policy_validation_node,
     policy_query_node,
-    recommendation_node,
+    reasoning_node,
     summarize_orders_node,
     unknown_intent_node,
 )
@@ -48,8 +48,11 @@ def get_graph(config_path: str):
 
 
 def _route_by_intent(state: ChatState) -> str:
-    """Return next node name from state['intent']."""
-    return state.get("intent") or "unknown_intent"
+    """Return next node name from state['intent']. recommendation and price_compare → reasoning."""
+    intent = state.get("intent") or "unknown_intent"
+    if intent in ("recommendation", "price_compare"):
+        return "reasoning"
+    return intent
 
 
 def get_chat_graph(config_path: str):
@@ -70,7 +73,7 @@ def get_chat_graph(config_path: str):
     builder.add_node("order_action", order_action_node)
     builder.add_node("unknown_intent", unknown_intent_node)
     builder.add_node("policy_query", lambda s: policy_query_node(s, llm_client))
-    builder.add_node("recommendation", recommendation_node)
+    builder.add_node("reasoning", lambda s: reasoning_node(s, config_path))
     builder.add_node("fraud", fraud_bound)
     builder.add_node("policy_validation", lambda s: policy_validation_node(s, llm_client))
     builder.add_node("decision", chat_decision_node)
@@ -85,7 +88,7 @@ def get_chat_graph(config_path: str):
             "show_orders": "summarize_orders",
             "order_action": "order_action",
             "policy_query": "policy_query",
-            "recommendation": "recommendation",
+            "reasoning": "reasoning",
             "unknown": "unknown_intent",
         },
     )
@@ -93,7 +96,7 @@ def get_chat_graph(config_path: str):
     builder.add_edge("summarize_orders", END)
     builder.add_edge("unknown_intent", END)
     builder.add_edge("policy_query", END)
-    builder.add_edge("recommendation", END)
+    builder.add_edge("reasoning", END)
     builder.add_edge("order_action", "fraud")
     builder.add_edge("fraud", "policy_validation")
     builder.add_edge("policy_validation", "decision")

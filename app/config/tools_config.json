@@ -1,0 +1,21 @@
+{
+  "tools": [
+    {
+      "name": "tavily_search",
+      "enabled": true,
+      "module": "app.tools.tavily_tool_runtime",
+      "function": "tavily_search",
+      "description": "Search the web for best product deals and compare prices",
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query for product deals or price comparison"
+          }
+        },
+        "required": ["query"]
+      }
+    }
+  ]
+}
