@@ -33,6 +33,8 @@ def main() -> None:
         "ticket_id": "T123",
         "customer_message": "I have not received my refund yet.",
         "issue_type": "",
+        "fraud_probability": 0.0,
+        "fraud_risk_level": "",
         "decision": "",
         "execution_status": "",
     }
@@ -43,6 +45,8 @@ def main() -> None:
     # Print final state (key workflow fields)
     out = {
         "issue_type": final_state.get("issue_type"),
+        "fraud_probability": final_state.get("fraud_probability"),
+        "fraud_risk_level": final_state.get("fraud_risk_level"),
         "decision": final_state.get("decision"),
         "execution_status": final_state.get("execution_status"),
     }

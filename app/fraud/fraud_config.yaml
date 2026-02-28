@@ -1,0 +1,7 @@
+# Active strategy: "mock" (random) or "ml" (placeholder).
+# Change only this to switch; no graph code changes.
+active_strategy: "mock"
+
+strategies:
+  mock: {}
+  ml: {}
