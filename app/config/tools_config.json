@@ -1,5 +1,24 @@
 {
-  "tools": [
+  "mcp_servers": [],
+  "python_tools": [
+    {
+      "name": "get_internal_recommendations",
+      "enabled": true,
+      "module": "app.tools.recommendation_tool_runtime",
+      "function": "get_internal_recommendations",
+      "description": "Retrieve product recommendations from our store database. Pass order_id (optional) for 'similar to order X'; omit for general recommendations based on purchase history.",
+      "parameters_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "description": "Optional order ID for 'similar to this order' recommendations"
+          }
+        },
+        "required": []
+      },
+      "bind_state_keys": ["user_id"]
+    },
     {
       "name": "tavily_search",
       "enabled": true,

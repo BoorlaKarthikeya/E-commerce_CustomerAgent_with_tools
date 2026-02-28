@@ -5,8 +5,8 @@ import os
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from app.graph.state import ChatState
-from app.mcp.client import McpClient
 from app.observability.logger import get_logger, log_structured
+from app.tool_platform import ToolLoader
 from app.utils.config_loader import load_yaml
 
 logger = get_logger(__name__)
@@ -53,8 +53,7 @@ def price_compare_node(state: ChatState, llm_config_path: str) -> dict:
     if not user_message:
         return {"response": "Please ask a question about comparing prices or finding deals."}
 
-    client = McpClient()
-    tools = client.get_structured_tools()
+    tools = ToolLoader().load_all_tools(state=state)
     if not tools:
         log_structured(logger, "price_compare no tools", trace_id=trace_id, extra={"node": "price_compare"})
         return {"response": "Price comparison tools are not available right now."}

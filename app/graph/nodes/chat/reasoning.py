@@ -1,35 +1,25 @@
-"""Reasoning node: multi-tool orchestration (get_internal_recommendations + MCP tools). Tool-call loop until no more tools."""
+"""Reasoning node: tool-call loop using ToolLoader only. No direct MCP or tool imports."""
 
 import json
 import os
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
-from langchain_core.tools import StructuredTool
-from pydantic import BaseModel
 
 from app.graph.state import ChatState
-from app.mcp.client import McpClient
 from app.observability.logger import get_logger, log_structured
-from app.tools.recommendation_tool_runtime import get_internal_recommendations
+from app.tool_platform import ToolLoader
 from app.utils.config_loader import load_yaml
 
 logger = get_logger(__name__)
 
 REASONING_SYSTEM_PROMPT = """You are an intelligent shopping assistant.
 
-You have access to two tools:
-
-get_internal_recommendations
-Use this to retrieve products from our own store database.
-
-tavily_search
-Use this to search the web for external prices and deals.
+You have access to tools loaded from the tool platform (e.g. store recommendations, web search).
 
 When the user asks for:
-product suggestions → call get_internal_recommendations
-price comparison → call tavily_search
-general recommendation → call get_internal_recommendations
-"best deal" → call BOTH tools
+product suggestions or recommendations → use the internal store recommendations tool if available.
+price comparison or best deal → use the web search tool if available.
+"best deal" or both → use BOTH tools if available.
 
 If both tools are relevant:
 Call them sequentially.
@@ -46,7 +36,7 @@ If no tool is needed, respond directly.
 
 This is explicit orchestration guidance."""
 
-_MAX_TOOL_ROUNDS = 8
+MAX_TOOL_CALLS = 5
 
 
 def _get_langchain_model(config_path: str):
@@ -73,37 +63,19 @@ def _get_langchain_model(config_path: str):
     raise ValueError(f"Unsupported provider for tools: {active}")
 
 
-class GetInternalRecommendationsInput(BaseModel):
-    order_id: str | None = None
-
-
 def reasoning_node(state: ChatState, llm_config_path: str) -> dict:
     """
-    Combine get_internal_recommendations (bound to user_id) + MCP tools. Bind to LLM with orchestration prompt.
-    Loop: invoke → if tool_calls → execute each tool → append ToolMessage → invoke again; repeat until no tool_calls.
+    Load tools via ToolLoader only. Bind to LLM with orchestration prompt.
+    Loop: invoke → if tool_calls → execute each tool → append ToolMessage → invoke again; repeat until no tool_calls or MAX_TOOL_CALLS.
     Set state["response"] to final answer.
     """
     trace_id = state.get("trace_id", "")
     user_message = (state.get("user_message") or "").strip()
-    user_id = state.get("user_id") or ""
 
     if not user_message:
         return {"response": "Please ask a question about recommendations or price comparison."}
 
-    tools: list = []
-    # Internal tool: bound to current user_id
-    def _internal_recommendations(order_id: str | None = None) -> str:
-        result = get_internal_recommendations(user_id, order_id)
-        return json.dumps(result)
-
-    tools.append(StructuredTool.from_function(
-        name="get_internal_recommendations",
-        description="Retrieve product recommendations from our store database. Pass order_id (optional) for 'similar to order X'; omit for general recommendations based on purchase history.",
-        func=_internal_recommendations,
-        args_schema=GetInternalRecommendationsInput,
-    ))
-    mcp_tools = McpClient().get_structured_tools()
-    tools.extend(mcp_tools)
+    tools = ToolLoader().load_all_tools(state=state)
     if not tools:
         log_structured(logger, "reasoning_node no tools", trace_id=trace_id, extra={"node": "reasoning"})
         return {"response": "Tools are not available right now."}
@@ -121,7 +93,7 @@ def reasoning_node(state: ChatState, llm_config_path: str) -> dict:
     ]
     tool_map = {t.name: t for t in tools}
 
-    for round_num in range(_MAX_TOOL_ROUNDS):
+    for round_num in range(MAX_TOOL_CALLS):
         log_structured(
             logger,
             "reasoning_llm_invoke",

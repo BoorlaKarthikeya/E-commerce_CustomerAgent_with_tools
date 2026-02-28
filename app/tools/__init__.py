@@ -1,1 +1,1 @@
-"""Tools (Tavily via MCP, etc.)."""
+"""Tool runtimes (loaded by tool_platform from config)."""

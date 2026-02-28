@@ -1,4 +1,4 @@
-"""Internal recommendations tool: retrieve products from store DB. Used by reasoning_node as a tool."""
+"""Internal recommendations tool: retrieve products from store DB. Loaded by tool_platform from config."""
 
 from app.db.repositories import (
     get_order_by_id,
