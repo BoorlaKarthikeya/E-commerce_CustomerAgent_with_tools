@@ -20,12 +20,24 @@ class OllamaProvider(BaseLLMProvider):
         base_url: str = "http://localhost:11434",
         temperature: float = 0,
     ) -> None:
-        self.model_name = model_name
+        self._model_name = model_name
         self._chat = ChatOllama(
             model=model_name,
             base_url=base_url.rstrip("/"),
             temperature=temperature,
         )
+
+    @property
+    def model_name(self) -> str:
+        return self._model_name
+
+    @property
+    def provider_name(self) -> str:
+        return "ollama"
+
+    def get_chat_model(self):
+        """Return the underlying LangChain ChatOllama instance."""
+        return self._chat
 
     def _convert_messages(self, messages: list[Message]) -> list[BaseMessage]:
         """Convert canonical Message list into LangChain message types."""
@@ -63,7 +75,7 @@ class OllamaProvider(BaseLLMProvider):
         )
         return LLMResponse(
             content=content,
-            model=self.model_name,
-            provider="ollama",
+            model=self._model_name,
+            provider=self.provider_name,
             latency_ms=round(latency_ms, 2),
         )

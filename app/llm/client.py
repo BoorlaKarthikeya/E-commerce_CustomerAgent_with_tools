@@ -48,3 +48,12 @@ class LLMClient:
         trace_id: str,
     ) -> LLMResponse:
         return self._provider.generate(messages, trace_id)
+
+    def generate_with_tools(
+        self,
+        messages: List[Message],
+        tools: list,
+        trace_id: str,
+    ) -> LLMResponse:
+        """Generate with tools bound; returns content and tool_calls if present."""
+        return self._provider.generate_with_tools(messages, tools, trace_id)

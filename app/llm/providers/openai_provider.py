@@ -21,7 +21,7 @@ class OpenAIProvider(BaseLLMProvider):
         api_key: str | None = None,
         base_url: str | None = None,
     ) -> None:
-        self.model_name = model_name
+        self._model_name = model_name
         kwargs: dict = {
             "model": model_name,
             "temperature": temperature,
@@ -31,6 +31,18 @@ class OpenAIProvider(BaseLLMProvider):
         if base_url is not None:
             kwargs["base_url"] = base_url
         self._chat = ChatOpenAI(**kwargs)
+
+    @property
+    def model_name(self) -> str:
+        return self._model_name
+
+    @property
+    def provider_name(self) -> str:
+        return "openai"
+
+    def get_chat_model(self):
+        """Return the underlying LangChain ChatOpenAI instance."""
+        return self._chat
 
     def _convert_messages(self, messages: list[Message]) -> list[BaseMessage]:
         """Convert canonical Message list into LangChain message types."""
@@ -68,7 +80,7 @@ class OpenAIProvider(BaseLLMProvider):
         )
         return LLMResponse(
             content=content,
-            model=self.model_name,
-            provider="openai",
+            model=self._model_name,
+            provider=self.provider_name,
             latency_ms=round(latency_ms, 2),
         )
