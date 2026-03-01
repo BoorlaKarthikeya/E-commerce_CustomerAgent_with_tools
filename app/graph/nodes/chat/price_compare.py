@@ -1,6 +1,7 @@
 """Price compare node: MCP tools (Tavily) bound to LLM; tool-call loop; result in state['response']."""
 
 import json
+import logging
 import os
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
@@ -99,12 +100,34 @@ def price_compare_node(state: ChatState, llm_config_path: str) -> dict:
             tool = tool_map.get(name)
             if not tool:
                 content = json.dumps({"error": f"Unknown tool: {name}"})
+                log_structured(
+                    logger,
+                    "tool_response",
+                    trace_id=trace_id,
+                    level=logging.DEBUG,
+                    extra={"node": "price_compare", "tool": name, "error": f"Unknown tool: {name}"},
+                )
             else:
                 try:
                     content = tool.invoke(args)
+                    _preview = str(content)[:1000] + ("..." if len(str(content)) > 1000 else "")
+                    log_structured(
+                        logger,
+                        "tool_response",
+                        trace_id=trace_id,
+                        level=logging.DEBUG,
+                        extra={"node": "price_compare", "tool": name, "response": _preview, "response_length": len(str(content))},
+                    )
                 except Exception as e:
                     logger.exception("price_compare tool invoke failed: %s", e)
                     content = json.dumps({"error": str(e)})
+                    log_structured(
+                        logger,
+                        "tool_response",
+                        trace_id=trace_id,
+                        level=logging.DEBUG,
+                        extra={"node": "price_compare", "tool": name, "error": str(e)},
+                    )
             messages.append(ToolMessage(content=content, tool_call_id=tool_call_id))
 
     # Hit round limit with tool_calls; do one more invoke to get final answer
