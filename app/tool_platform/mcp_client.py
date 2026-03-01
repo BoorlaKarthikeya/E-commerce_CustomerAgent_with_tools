@@ -58,8 +58,9 @@ class McpClient:
         base_url = (self._config.get("base_url") or "").strip()
         if not base_url:
             raise ValueError("server_config must include base_url")
-        path = self._config.get("path", "/rpc")
-        self._transport: BaseTransport = HttpTransport(base_url, path=path)
+        path = self._config.get("path", "/mcp")
+        protocol_version = self._config.get("protocol_version", "2025-03-26")
+        self._transport: BaseTransport = HttpTransport(base_url, path=path, protocol_version=protocol_version)
         log_structured(
             logger,
             "mcp_server_connected",
