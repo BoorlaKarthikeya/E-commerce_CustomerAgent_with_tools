@@ -1,0 +1,42 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	intent_router(intent_router)
+	identity(identity)
+	summarize_orders(summarize_orders)
+	order_action(order_action)
+	unknown_intent_check(unknown_intent_check)
+	policy_query(policy_query)
+	reasoning(reasoning)
+	fraud(fraud)
+	policy_validation(policy_validation)
+	decision(decision)
+	execution(execution)
+	response_formatter(response_formatter)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> intent_router;
+	decision --> execution;
+	execution --> response_formatter;
+	fraud --> policy_validation;
+	identity --> summarize_orders;
+	intent_router -.-> identity;
+	intent_router -.-> order_action;
+	intent_router -.-> policy_query;
+	intent_router -.-> reasoning;
+	intent_router -. &nbsp;show_orders&nbsp; .-> summarize_orders;
+	intent_router -. &nbsp;unknown&nbsp; .-> unknown_intent_check;
+	order_action --> fraud;
+	policy_query --> response_formatter;
+	policy_validation --> decision;
+	reasoning --> response_formatter;
+	summarize_orders --> response_formatter;
+	unknown_intent_check -.-> reasoning;
+	unknown_intent_check -.-> response_formatter;
+	response_formatter --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
