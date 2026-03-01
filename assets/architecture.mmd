@@ -1,0 +1,55 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+flowchart TB
+    subgraph Presentation["Presentation Layer"]
+        Streamlit["Streamlit Web UI"]
+        CLI["CLI (main.py)"]
+    end
+
+    subgraph Orchestration["Orchestration (LangGraph)"]
+        IR["intent_router"]
+        ID["identity"]
+        SO["summarize_orders"]
+        OA["order_action"]
+        PQ["policy_query"]
+        R["reasoning"]
+        F["fraud"]
+        PV["policy_validation"]
+        D["decision"]
+        E["execution"]
+        RF["response_formatter"]
+    end
+
+    subgraph DataServices["Data & Services"]
+        DB["SQLite (orders)"]
+        RAG["RAG (policies)"]
+        Fraud["Fraud scoring"]
+        Tools["Tool platform"]
+    end
+
+    Streamlit --> IR
+    CLI --> IR
+    IR --> ID
+    IR --> OA
+    IR --> PQ
+    IR --> R
+    ID --> SO
+    OA --> F
+    F --> PV
+    PV --> D
+    D --> E
+    E --> RF
+    PQ --> RF
+    R --> RF
+    SO --> RF
+
+    OA --> DB
+    F --> DB
+    F --> Fraud
+    PV --> RAG
+    PQ --> RAG
+    R --> Tools
+    Tools --> DB

@@ -15,8 +15,7 @@ data/
 # SQLite DB (project root)
 app.db
 
-# Project development documentation (local tracking)
-project_development/
+
 
 # Python
 __pycache__/
