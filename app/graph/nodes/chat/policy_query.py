@@ -1,7 +1,9 @@
 """Policy query node: retrieve policy, call LLM with full policy object; store JSON in state."""
 
 import json
+import re
 
+from app.db.repositories import get_order_by_id
 from app.graph.state import ChatState
 from app.llm.client import LLMClient
 from app.observability.logger import get_logger, log_structured
@@ -30,12 +32,21 @@ def _err(msg: str) -> dict:
     return {"type": "error", "tone": "informative", "summary": msg, "details": "", "reasoning": "", "next_steps": "", "data": {}}
 
 
+_ORDER_ID_PATTERN = re.compile(r"\b(10[0-9]|1[1-9][0-9]|999)\b")
+
+
 def policy_query_node(state: ChatState, llm_client: LLMClient) -> dict:
     """Retrieve relevant policy, pass full policy object to LLM; store parsed JSON in state."""
     trace_id = state["trace_id"]
     user_message = (state.get("user_message") or "").strip()
+    product_id = None
+    match = _ORDER_ID_PATTERN.search(user_message)
+    if match:
+        order = get_order_by_id(match.group(0))
+        if order:
+            product_id = order.get("product_id")
     retriever = _get_retriever()
-    policy = retriever.retrieve_policy(user_message)
+    policy = retriever.retrieve_policy(user_message, product_id=product_id)
     if not policy:
         policy_context = "No matching policy found."
     else:

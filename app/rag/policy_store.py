@@ -40,4 +40,22 @@ POLICIES: list[dict[str, Any]] = [
         "eligibility": "Tags attached; no signs of use.",
         "embed_text": "Backpack Accessories: Cancel when in_transit. Refund when delivered within 7 days. Exchanges within 14 days.",
     },
+    {
+        "id": "policy_wireless_mouse",
+        "product_id": 5,
+        "product_name": "Wireless Mouse",
+        "category": "Electronics",
+        "description": "Cancel when in_transit. Refund when delivered within 14 days for unopened items. Exchanges within 7 days.",
+        "eligibility": "Unopened, original packaging.",
+        "embed_text": "Wireless Mouse Electronics: Cancel when in_transit. Refund when delivered within 14 days. Exchanges within 7 days.",
+    },
+    {
+        "id": "policy_phone_case",
+        "product_id": 6,
+        "product_name": "Phone Case",
+        "category": "Accessories",
+        "description": "Cancel or refund when in_transit or when delivered within 30 days. No restocking fee. Exchanges within 14 days.",
+        "eligibility": "Unopened, original packaging.",
+        "embed_text": "Phone Case Accessories: Cancel or refund when in_transit or when delivered within 30 days. No restocking fee.",
+    },
 ]

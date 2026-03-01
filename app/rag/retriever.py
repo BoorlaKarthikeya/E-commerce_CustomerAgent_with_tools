@@ -33,12 +33,32 @@ class PolicyRetriever:
             self._vectors.append(vec)
         logger.info("PolicyRetriever initialized with %d policies", len(self._policies))
 
-    def retrieve_policy(self, query: str) -> dict[str, Any]:
-        """Return the single best-matching policy object for the query."""
-        logger.debug("rag_request input query=%r", query)
+    def retrieve_policy_by_product_id(self, product_id: int) -> dict[str, Any]:
+        """Return policy for the given product_id, or empty dict if not found. Use for order_action path."""
+        for p in self._policies:
+            if p.get("product_id") == product_id:
+                policy = dict(p)
+                logger.debug(
+                    "rag_request product_id_lookup policy_id=%s product_id=%s product_name=%s",
+                    policy.get("id"),
+                    product_id,
+                    policy.get("product_name"),
+                )
+                return policy
+        logger.debug("rag_request product_id_lookup no policy for product_id=%s", product_id)
+        return {}
+
+    def retrieve_policy(self, query: str, product_id: int | None = None) -> dict[str, Any]:
+        """Return the best-matching policy. If product_id is provided and matches a policy, use it (exact match).
+        Otherwise fall back to semantic search by query."""
         if not self._policies:
             logger.debug("rag_request output policy={} (no policies)")
             return {}
+        if product_id is not None:
+            by_id = self.retrieve_policy_by_product_id(product_id)
+            if by_id:
+                return by_id
+        logger.debug("rag_request input query=%r (fallback to semantic search)", query)
         qvec = self._client.embed(query)
         best_idx = 0
         best_score = -1.0

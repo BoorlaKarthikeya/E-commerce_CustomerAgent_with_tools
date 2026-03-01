@@ -85,12 +85,13 @@ def policy_validation_node(state: ChatState, llm_client: LLMClient) -> dict:
     order = get_order_by_id(selected_order_id) if selected_order_id else None
     order_status = (order.get("status") or "").strip() if order else ""
     product_name = (order.get("product_name", "") or "").strip() if order else ""
+    product_id = order.get("product_id") if order else None
     order_date = (order.get("order_date") or order.get("created_at") or "").strip() if order else ""
     request_type = "cancel" if _is_cancel_request(user_message) else "refund"
 
     query = f"product {product_name} refund policy" if product_name else f"order {selected_order_id} refund policy"
     retriever = _get_retriever()
-    policy = retriever.retrieve_policy(query)
+    policy = retriever.retrieve_policy(query, product_id=product_id)
     policy_text = (policy.get("description", "") or "") if policy else ""
 
     if not policy:

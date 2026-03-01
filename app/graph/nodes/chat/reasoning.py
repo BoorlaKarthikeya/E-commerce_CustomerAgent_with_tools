@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
@@ -15,7 +16,8 @@ from app.utils.json_utils import safe_parse_json
 
 logger = get_logger(__name__)
 
-MAX_TOOL_CALLS = 5
+MAX_TOOL_CALLS = 7
+TOOL_CALL_TIMEOUT_SECS = 10
 
 
 def _get_langchain_model(config_path: str):
@@ -150,7 +152,9 @@ def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None =
                 )
             else:
                 try:
-                    content = tool.invoke(args)
+                    with ThreadPoolExecutor(max_workers=1) as executor:
+                        future = executor.submit(tool.invoke, args)
+                        content = future.result(timeout=TOOL_CALL_TIMEOUT_SECS)
                     _preview = str(content)[:1000] + ("..." if len(str(content)) > 1000 else "")
                     log_structured(
                         logger,
@@ -158,6 +162,15 @@ def reasoning_node(state: ChatState, llm_config_path: str, config: dict | None =
                         trace_id=trace_id,
                         level=logging.DEBUG,
                         extra={"node": "reasoning", "tool": name, "response": _preview, "response_length": len(str(content))},
+                    )
+                except FuturesTimeoutError:
+                    content = json.dumps({"error": f"Tool call timed out after {TOOL_CALL_TIMEOUT_SECS} seconds."})
+                    log_structured(
+                        logger,
+                        "tool_response",
+                        trace_id=trace_id,
+                        level=logging.DEBUG,
+                        extra={"node": "reasoning", "tool": name, "error": "tool_timeout"},
                     )
                 except Exception as e:
                     logger.exception("reasoning_node tool invoke failed: %s", e)
