@@ -11,3 +11,13 @@ llm:
     provider: "openai"
     model_name: "gpt-4o"
     temperature: 0
+
+  gemini:
+    provider: "gemini"
+    model_name: "gemini-1.5-flash"
+    temperature: 0
+
+  grok:
+    provider: "grok"
+    model_name: "grok-beta"
+    temperature: 0

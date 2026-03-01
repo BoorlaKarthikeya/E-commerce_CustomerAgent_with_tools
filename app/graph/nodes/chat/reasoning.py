@@ -38,6 +38,22 @@ def _get_langchain_model(config_path: str):
             api_key=api_key,
             base_url=llm_config.get("base_url"),
         )
+    if active == "gemini":
+        from langchain_google_genai import ChatGoogleGenerativeAI
+        api_key = llm_config.get("api_key") or os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
+        return ChatGoogleGenerativeAI(
+            model=llm_config.get("model_name", "gemini-1.5-flash"),
+            temperature=float(llm_config.get("temperature", 0)),
+            google_api_key=api_key,
+        )
+    if active == "grok":
+        from langchain_xai import ChatXAI
+        api_key = llm_config.get("api_key") or os.environ.get("XAI_API_KEY")
+        return ChatXAI(
+            model=llm_config.get("model_name", "grok-beta"),
+            temperature=float(llm_config.get("temperature", 0)),
+            api_key=api_key,
+        )
     raise ValueError(f"Unsupported provider for tools: {active}")
 
 
